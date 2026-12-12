@@ -1587,6 +1587,23 @@ function ReportsView({ members, onEditAttendance }) {
     return Object.entries(map).slice(-12).map(([key, count]) => ({ name: key, count }));
   }, [filteredRecords]);
 
+  // One chart per service: attendance count for every session of that service inside the chosen date range
+  const serviceCharts = useMemo(() => {
+    const spansYears = range.start.slice(0, 4) !== range.end.slice(0, 4);
+    const short = (d) => new Date(d + "T00:00:00").toLocaleDateString("en-US", spansYears ? { month: "short", day: "numeric", year: "2-digit" } : { month: "short", day: "numeric" });
+    const groups = {};
+    filteredRecords.forEach(r => {
+      const g = groups[r.service_type] || (groups[r.service_type] = {});
+      g[r.service_date] = (g[r.service_date] || 0) + 1;
+    });
+    const types = [...new Set([...SERVICES.map(s => s.id), ...Object.keys(groups)])].filter(t => groups[t]);
+    return types.map(t => {
+      const data = Object.entries(groups[t]).sort(([a], [b]) => a.localeCompare(b)).map(([date, count]) => ({ date, label: short(date), count }));
+      const total = data.reduce((sum, d) => sum + d.count, 0);
+      return { type: t, label: SERVICES.find(sv => sv.id === t)?.label || t, data, sessions: data.length, avg: Math.round(total / data.length), peak: Math.max(...data.map(d => d.count)) };
+    });
+  }, [filteredRecords, range]);
+
   const byServiceType = useMemo(() => {
     const map = {};
     SERVICES.forEach(s => (map[s.id] = { total: 0, sessions: new Set() }));
@@ -1647,11 +1664,35 @@ function ReportsView({ members, onEditAttendance }) {
         <div className="bg-white rounded-lg border border-[#E9E2CC] p-4"><p className="text-xs text-gray-400">Avg Attendance</p><p className="text-2xl font-display text-[#4A0E52]">{totalSessions ? Math.round(filteredRecords.length / totalSessions) : 0}</p></div>
       </div>
 
-      <div className="bg-white rounded-lg border border-[#E9E2CC] p-6 mb-6">
-        <h2 className="font-display text-base mb-3">Attendance Trend (last 12 sessions)</h2>
-        <ResponsiveContainer width="100%" height={220}>
-          <LineChart data={bySession}><CartesianGrid stroke="#F1ECDE" /><XAxis dataKey="name" tick={{ fontSize: 9 }} hide /><YAxis tick={{ fontSize: 10 }} /><Tooltip /><Line type="monotone" dataKey="count" stroke="#C9A227" strokeWidth={2} dot={false} /></LineChart>
-        </ResponsiveContainer>
+      <div className="mb-6">
+        <h2 className="font-display text-base">Attendance Per Service</h2>
+        <p className="text-xs text-gray-400 mb-3">
+          {new Date(range.start + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} – {new Date(range.end + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · one chart for each service
+        </p>
+        {serviceCharts.length === 0 ? (
+          <div className="bg-white rounded-lg border border-[#E9E2CC] p-6 text-sm text-gray-400 text-center">No attendance recorded in this period.</div>
+        ) : (
+          <div className="grid md:grid-cols-2 gap-4">
+            {serviceCharts.map((c, i) => {
+              const color = ["#4A0E52", "#C9A227", "#2E7D6B", "#B5483A", "#3F5FA8"][i % 5];
+              return (
+                <div key={c.type} className="bg-white rounded-lg border border-[#E9E2CC] p-5">
+                  <h3 className="font-display text-sm text-[#4A0E52]">{c.label}</h3>
+                  <p className="text-xs text-gray-400 mb-2">{c.sessions} session{c.sessions === 1 ? "" : "s"} · avg {c.avg} · highest {c.peak}</p>
+                  <ResponsiveContainer width="100%" height={190}>
+                    <BarChart data={c.data}>
+                      <CartesianGrid stroke="#F1ECDE" vertical={false} />
+                      <XAxis dataKey="label" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
+                      <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
+                      <Tooltip formatter={(v) => [v, "Attended"]} labelFormatter={(l, p) => p?.[0]?.payload?.date ? new Date(p[0].payload.date + "T00:00:00").toLocaleDateString("en-US", { weekday: "short", month: "long", day: "numeric", year: "numeric" }) : l} />
+                      <Bar dataKey="count" fill={color} radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="bg-white rounded-lg border border-[#E9E2CC] p-6 mb-6">
