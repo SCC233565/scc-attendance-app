@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Loader2, CheckCircle2, AlertTriangle, Copy, Check, LogOut } from "lucide-react";
 import { supabaseUrl, supabaseAnonKey } from "./supabaseClient";
+import { PublicReportPage } from "./DepartmentReports";
 
 /* ---- Public (no-login) pages: /r/<token> registration, /a/<token> attendance QR (program-level),
    /ad/<token> attendance QR (per-day session), /me member portal ----
@@ -14,6 +15,8 @@ export function getPublicRoute() {
   if (m) return { page: "attend", token: m[1].toLowerCase(), kind: "att" };
   m = p.match(/^\/ad\/([a-f0-9]{32})$/i);
   if (m) return { page: "attend", token: m[1].toLowerCase(), kind: "att_session" };
+  m = p.match(/^\/dr\/([a-f0-9]{32})$/i);
+  if (m) return { page: "report", token: m[1].toLowerCase() };
   if (p === "/me") return { page: "portal" };
   return null;
 }
@@ -331,6 +334,7 @@ function MemberPortal() {
 
 export default function PublicRouter({ route }) {
   if (route.page === "register") return <RegisterPage token={route.token} />;
+  if (route.page === "report") return <PublicReportPage token={route.token} />;
   if (route.page === "attend") return <AttendPage token={route.token} kind={route.kind} />;
   return <MemberPortal />;
 }
