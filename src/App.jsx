@@ -14,6 +14,7 @@ import Papa from "papaparse";
 import { supabase } from "./supabaseClient";
 import { useAuth } from "./useAuth";
 import PublicRouter, { getPublicRoute } from "./PublicPages";
+import { DepartmentReportsView } from "./DepartmentReports";
 import {
   SectionToggle, ProgramsView, SpecialMembersPanel, SpecialDepartmentsPanel,
   SpecialAttendancePanel, SpecialReportsPanel, ChurchMemberCode, loadAttendanceTypes
@@ -2694,6 +2695,25 @@ function StaffView({ isOwner }) {
 /* ============================================================
    APP ROOT
    ============================================================ */
+/* Reports page: attendance reports (everyone) + monthly department reports (admins only) */
+function ReportsHub({ members, onEditAttendance, isAdmin }) {
+  const [tab, setTab] = useState("attendance");
+  if (!isAdmin) return <ReportsView members={members} onEditAttendance={onEditAttendance} />;
+  return (
+    <div>
+      <div className="flex gap-2 mb-4 border-b border-[#E9E2CC]">
+        {[["attendance", "Attendance reports"], ["departments", "Department reports"]].map(([id, label]) => (
+          <div key={id} onClick={() => setTab(id)}
+            className={`px-3 py-2 text-sm cursor-pointer font-medium ${tab === id ? "text-[#4A0E52] border-b-2 border-[#4A0E52]" : "text-gray-400"}`}>
+            {label}
+          </div>
+        ))}
+      </div>
+      {tab === "attendance" ? <ReportsView members={members} onEditAttendance={onEditAttendance} /> : <DepartmentReportsView />}
+    </div>
+  );
+}
+
 const VIEW_IDS = ["dashboard", "attendance", "members", "reports", "departments", "programs", "finance", "staff"];
 const viewFromPath = () => {
   const id = window.location.pathname.replace(/^\/+|\/+$/g, "");
@@ -2771,7 +2791,7 @@ export default function App() {
       {["attendance", "members", "reports", "departments"].includes(view) && <SectionToggle section={section} setSection={setSection} />}
       {view === "attendance" && (section === "church" ? <AttendanceView members={members} prefill={attendancePrefill} /> : <SpecialAttendancePanel />)}
       {view === "members" && (section === "church" ? <MembersView members={members} refresh={refreshMembers} isAdmin={isAdmin} /> : <SpecialMembersPanel isAdmin={isAdmin} />)}
-      {view === "reports" && (section === "church" ? <ReportsView members={members} onEditAttendance={goToAttendanceFor} /> : <SpecialReportsPanel />)}
+      {view === "reports" && (section === "church" ? <ReportsHub members={members} onEditAttendance={goToAttendanceFor} isAdmin={isAdmin} /> : <SpecialReportsPanel />)}
       {view === "departments" && (section === "church" ? <DepartmentsView members={members} refresh={refreshMembers} isAdmin={isAdmin} /> : <SpecialDepartmentsPanel isAdmin={isAdmin} />)}
       {view === "programs" && isAdmin && <ProgramsView onTypesChanged={refreshTypes} />}
       {view === "finance" && <FinanceView isOwner={isOwner} />}
